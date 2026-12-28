@@ -3,12 +3,18 @@
 </p>
 
 <p align="center">
+  <a href="https://demo.shipkeep.dev"><img alt="Open live demo" src="https://img.shields.io/badge/Open_live_demo-E0282E?style=for-the-badge"></a>
+  <a href="https://github.com/shipkeepdev/shipkeep"><img alt="Star on GitHub" src="https://img.shields.io/badge/%E2%98%85_Star_on_GitHub-24292F?style=for-the-badge"></a>
+</p>
+
+<p align="center">
   <a href="https://shipkeep.dev"><strong>Website</strong></a> ·
   <a href="https://docs.shipkeep.dev"><strong>Documentation</strong></a> ·
   <a href="docs/PRODUCT.md"><strong>Product brief</strong></a> ·
   <a href="docs/ARCHITECTURE.md"><strong>Architecture</strong></a> ·
   <a href="docs/PLAN.md"><strong>Roadmap</strong></a> ·
   <a href="CONTRIBUTING.md"><strong>Contributing</strong></a> ·
+  <a href="https://github.com/shipkeepdev/shipkeep/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee+comments%3A0"><strong>Good first issues</strong></a> ·
   <a href="https://github.com/shipkeepdev/shipkeep/discussions"><strong>Discussions</strong></a>
 </p>
 
@@ -19,6 +25,19 @@
   <img alt="Written in TypeScript and Go" src="https://img.shields.io/badge/built%20with-TypeScript%20%2B%20Go-2A2A2E">
   <a href="https://github.com/sponsors/samuelmbabhazi"><img alt="Sponsor" src="https://img.shields.io/badge/sponsor-%E2%99%A5-E0282E?logo=githubsponsors&logoColor=white"></a>
 </p>
+
+<p align="center">
+  <img src="docs/assets/demo.webp" alt="Shipkeep's web UI: the applications list, then a first deployment of an nginx application followed step by step until it is live, then the servers page with two ready servers and the metrics of one." width="100%">
+  <br>
+  <sub>From the first deployment to live server metrics. The wait plays at 10× speed.</sub>
+</p>
+
+<details>
+<summary>How we recorded this deployment</summary>
+
+A first deployment in the web UI, recorded on 17 December 2026 from <code>main</code> (7e4016a), before <code>v0.1.0-beta.4</code>, on a test lab of two Ubuntu 24.04 containers: one runs the control plane, installed from v0.1.0-beta.2 and upgraded to <code>main</code>, the other is the server, enrolled with the command the Servers page shows. Everything shown is real: both machines with their agents (the control plane machine runs one of its own), a real image started, and the server's CPU, memory, disk and network as its agent measured them. The wait during the deployment plays 10 times faster.
+
+</details>
 
 <p align="center">
   <sub>Infrastructure sponsored by</sub><br>
@@ -72,12 +91,6 @@ Shipkeep is a self-hosted platform to deploy applications, databases and service
 | **Config in your repo** | Each application is described by a versioned `shipkeep.yml`. The UI writes to that file instead of hiding state.                                                    |
 | **Real multi-node**     | Placement on several servers and a private WireGuard network between them, without Kubernetes. Health-based failover and replicated routing are planned.            |
 | **Safe by default**     | Snapshots before upgrades, resumable operations, and explicit confirmation for anything destructive.                                                                |
-
-<p align="center">
-  <img src="docs/assets/demo.webp" alt="Shipkeep's web UI: the applications list, then a first deployment of an nginx application followed step by step until it is live, then the servers page with two ready servers and the metrics of one." width="100%">
-  <br>
-  <sub>A first deployment in the web UI, recorded on 17 December 2026 from <code>main</code> (7e4016a), before <code>v0.1.0-beta.4</code>, on a test lab of two Ubuntu 24.04 containers: one runs the control plane, installed from v0.1.0-beta.2 and upgraded to <code>main</code>, the other is the server, enrolled with the command the Servers page shows. Everything shown is real: both machines with their agents (the control plane machine runs one of its own), a real image started, and the server's CPU, memory, disk and network as its agent measured them. The wait during the deployment plays 10 times faster.</sub>
-</p>
 
 ## How it works
 
@@ -151,7 +164,11 @@ Shipkeep is young, and a few people make a real difference now. What helps most:
 - **Ask, suggest and discuss** in [Discussions](https://github.com/shipkeepdev/shipkeep/discussions): ideas, questions and use cases are welcome.
 - **Write to us** at [support@shipkeep.dev](mailto:support@shipkeep.dev) for help, or [contact@shipkeep.dev](mailto:contact@shipkeep.dev) for anything else.
 
-If Shipkeep looks useful to you, a star helps other people who run their own servers find it.
+## Contributors
+
+Small changes make a difference on a real server and on a first checkout. [@flaviomartil](https://github.com/shipkeepdev/shipkeep/pull/1002) added tests for line endings and empty files in deployment diffs. [@pkray2012](https://github.com/shipkeepdev/shipkeep/pull/1015) put the data loss warning before the local reset command and explained how to keep your data.
+
+[Meet the contributors](https://github.com/shipkeepdev/shipkeep/graphs/contributors) · [Find an unclaimed first issue](https://github.com/shipkeepdev/shipkeep/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee+comments%3A0) · [Read the contribution guide](CONTRIBUTING.md)
 
 ## Run Shipkeep locally
 
