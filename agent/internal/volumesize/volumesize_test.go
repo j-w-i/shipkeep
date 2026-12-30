@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/shipkeepdev/shipkeep/agent/internal/docker"
 	agentv1 "github.com/shipkeepdev/shipkeep/lib/gen/shipkeep/agent/v1"
@@ -239,5 +240,76 @@ func TestKeepsTheLargestVolumesWhenTheReportHasNoRoomForAll(t *testing.T) {
 	// Without room even for the time, nothing: a list that does not say its age is no reading.
 	if report := reported(w, 10); proto.Size(report) != 0 {
 		t.Fatalf("reported without room: %v", report)
+	}
+}
+
+func TestBreaksEqualSizeTiesDeterministicallyAtExactBudget(t *testing.T) {
+	const size = 4096
+	orders := []struct {
+		name  string
+		sizes []docker.VolumeSize
+	}{
+		{
+			name: "reverse",
+			sizes: []docker.VolumeSize{
+				{Name: "sk-c", Bytes: size},
+				{Name: "sk-b", Bytes: size},
+				{Name: "sk-a", Bytes: size},
+			},
+		},
+		{
+			name: "rotated",
+			sizes: []docker.VolumeSize{
+				{Name: "sk-b", Bytes: size},
+				{Name: "sk-a", Bytes: size},
+				{Name: "sk-c", Bytes: size},
+			},
+		},
+	}
+
+	for _, tc := range orders {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				e := &engine{
+					managed: []docker.Volume{{Name: "sk-a"}},
+					sizes:   tc.sizes,
+				}
+				w := watcher(e, &logs{})
+				w.pass(t.Context())
+
+				twoEntryBudget := proto.Size(&agentv1.StateReport{
+					DiskBytes:          100 << 30,
+					DiskFreeBytes:      40 << 30,
+					BuildDiskBytes:     20 << 30,
+					BuildDiskUsedBytes: 3 << 30,
+					VolumesMeasuredAt:  timestamppb.New(time.Now()),
+					Volumes: []*agentv1.VolumeStatus{
+						{Name: "sk-a", SizeBytes: size},
+						{Name: "sk-b", SizeBytes: size},
+					},
+				})
+
+				exact := reported(w, twoEntryBudget)
+				if got := names(exact); !slices.Equal(got, []string{"sk-a=4096", "sk-b=4096"}) {
+					t.Fatalf("at exact budget %d: got %v, want [sk-a=4096 sk-b=4096]", twoEntryBudget, got)
+				}
+				if gotSize := proto.Size(exact); gotSize != twoEntryBudget {
+					t.Fatalf("at exact budget %d: encoded size %d", twoEntryBudget, gotSize)
+				}
+
+				oneLess := reported(w, twoEntryBudget-1)
+				if got := names(oneLess); !slices.Equal(got, []string{"sk-a=4096"}) {
+					t.Fatalf("at budget %d: got %v, want [sk-a=4096]", twoEntryBudget-1, got)
+				}
+				if gotSize := proto.Size(oneLess); gotSize > twoEntryBudget-1 {
+					t.Fatalf("at budget %d: encoded size %d exceeds budget", twoEntryBudget-1, gotSize)
+				}
+
+				full := reported(w, 1<<16)
+				if got := names(full); !slices.Equal(got, []string{"sk-a=4096", "sk-b=4096", "sk-c=4096"}) {
+					t.Fatalf("with larger budget: got %v, want all three volumes", got)
+				}
+			})
+		})
 	}
 }
