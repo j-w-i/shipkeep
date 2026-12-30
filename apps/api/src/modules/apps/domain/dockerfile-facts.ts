@@ -12,9 +12,13 @@ export interface DockerfileFacts {
   readonly volumes: readonly string[];
 }
 
+/** A key absent from the map was never set; an explicit `undefined` means set to an unresolved value. */
+type Variables = Map<string, string | undefined>;
+type ReadonlyVariables = ReadonlyMap<string, string | undefined>;
+
 interface Stage {
   readonly name: string;
-  readonly variables: Map<string, string>;
+  readonly variables: Variables;
   readonly ports: Set<number>;
   readonly volumes: Set<string>;
   unknownPort: boolean;
@@ -24,7 +28,7 @@ interface Stage {
 const WEB_SERVERS = /^(?:docker\.io\/)?(?:library\/)?(?:nginx|httpd|caddy)(?:[:@]|$)/;
 
 export function dockerfileFacts(text: string): DockerfileFacts {
-  const globals = new Map<string, string>();
+  const globals: Variables = new Map();
   const stages = new Map<string, Stage>();
   let stage: Stage | undefined;
   for (const { keyword, rest } of instructions(text)) {
@@ -75,15 +79,18 @@ function expose(value: string | undefined, stage: Stage): void {
 }
 
 /** `NAME=value`, or `NAME`, which takes the value given before the first stage. */
-function argument(word: string, into: Map<string, string>, globals: Map<string, string>): void {
+function argument(word: string, into: Variables, globals: ReadonlyVariables): void {
   const equals = word.indexOf('=');
-  const name = equals < 0 ? word : word.slice(0, equals);
-  const value = equals < 0 ? globals.get(name) : expand(word.slice(equals + 1), into);
-  if (value !== undefined) into.set(name, value);
+  if (equals < 0) {
+    if (globals.has(word)) into.set(word, globals.get(word));
+    return;
+  }
+  const name = word.slice(0, equals);
+  if (name) into.set(name, expand(word.slice(equals + 1), into));
 }
 
 /** `NAME=value …`, or the older `NAME value`. */
-function environment(rest: string, into: Map<string, string>): void {
+function environment(rest: string, into: Variables): void {
   const all = words(rest);
   if (all[0]?.includes('=')) {
     // Docker evaluates every assignment in one ENV instruction against the starting values.
@@ -93,23 +100,20 @@ function environment(rest: string, into: Map<string, string>): void {
       if (equals <= 0) continue;
       staged.push([word.slice(0, equals), expand(word.slice(equals + 1), into)]);
     }
-    for (const [name, value] of staged) {
-      if (value === undefined) into.delete(name);
-      else into.set(name, value);
-    }
+    for (const [name, value] of staged) into.set(name, value);
     return;
   }
-  const value = expand(all.slice(1).join(' '), into);
-  if (all[0] && value !== undefined) into.set(all[0], value);
+  if (all[0]) into.set(all[0], expand(all.slice(1).join(' '), into));
 }
 
 /** The value with its variables replaced; undefined when one of them is not known here. */
-function expand(value: string, variables: ReadonlyMap<string, string>): string | undefined {
+function expand(value: string, variables: ReadonlyVariables): string | undefined {
   let missing = 0;
   const text = value.replace(
     /\$(?:\{([A-Za-z_]\w*)(?::?-([^{}]*))?\}|([A-Za-z_]\w*))/g,
     (_, braced?: string, fallback?: string, plain?: string) => {
-      const found = variables.get(braced ?? plain ?? '') ?? fallback;
+      const key = braced ?? plain ?? '';
+      const found = variables.has(key) ? variables.get(key) : fallback;
       if (found === undefined) missing++;
       return found ?? '';
     },
