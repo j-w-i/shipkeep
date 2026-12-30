@@ -21,9 +21,17 @@ export function formatMetric(value: number, unit: MetricUnit, i18n: Writer): str
     case 'cores':
       return value < 0.1 ? `${number(value * 1000, 0)} mCPU` : `${number(value, 2)} CPU`;
     case 'bytes': {
-      const gib = value / 1024 ** 3;
-      if (gib >= 1) return `${number(gib, gib >= 10 ? 0 : 1)} ${i18n.t('GiB')}`;
-      return `${number(value / 1024 ** 2, 0)} ${i18n.t('MiB')}`;
+      if (value === 0) return `${number(value, 0)} ${i18n.t('MiB')}`;
+      if (value >= 1024 ** 3) {
+        const gib = value / 1024 ** 3;
+        return `${number(gib, gib < 10 ? 1 : 0)} ${i18n.t('GiB')}`;
+      }
+      if (value >= 1024 ** 2) return `${number(value / 1024 ** 2, 0)} ${i18n.t('MiB')}`;
+      if (value >= 1024) {
+        const kib = value / 1024;
+        return `${number(kib, kib < 10 ? 1 : 0)} ${i18n.t('KiB')}`;
+      }
+      return `${number(value, 0)} ${i18n.t('B')}`;
     }
     case 'bytesPerSecond': {
       const [scaled, suffix] =
