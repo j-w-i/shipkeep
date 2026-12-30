@@ -338,3 +338,46 @@ func TestFollowLogsCutsOnACharacterThatBeganInAnEarlierFrame(t *testing.T) {
 		t.Fatalf("line ends with %q, truncated %v", lines[0].Text[len(lines[0].Text)-4:], lines[0].Truncated)
 	}
 }
+
+func TestFollowLogsFlushesUnfinishedLinesOnBothStreamsAtEOF(t *testing.T) {
+	t0 := time.Date(2026, 11, 24, 20, 0, 1, 0, time.UTC)
+	t1 := time.Date(2026, 11, 24, 20, 0, 2, 0, time.UTC)
+	frames := [][]byte{
+		stamped(Stderr, "2026-11-24T20:00:01Z", "stderr unfinished"),
+		stamped(Stdout, "2026-11-24T20:00:02Z", "stdout unfinished"),
+	}
+
+	t.Run("emits both pending lines and holds stdout resume at the older stderr time", func(t *testing.T) {
+		client, _ := logsDaemon(t, multiplexed, frames...)
+		lines, err := follow(t, client)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []LogLine{
+			{Stream: Stdout, Time: t1, Resume: t0, Text: "stdout unfinished"},
+			{Stream: Stderr, Time: t0, Resume: t0, Text: "stderr unfinished"},
+		}
+		if len(lines) != len(want) {
+			t.Fatalf("got %d lines: %+v", len(lines), lines)
+		}
+		for i := range want {
+			got := lines[i]
+			if got.Stream != want[i].Stream || !got.Time.Equal(want[i].Time) || !got.Resume.Equal(want[i].Resume) || got.Text != want[i].Text || got.Truncated {
+				t.Errorf("line %d: got %+v, want %+v", i, got, want[i])
+			}
+		}
+	})
+
+	t.Run("stops at the first EOF emission when emit returns an error", func(t *testing.T) {
+		client, _ := logsDaemon(t, multiplexed, frames...)
+		stop := errors.New("stop at EOF")
+		calls := 0
+		err := client.FollowLogs(context.Background(), "sk-app-r1-0", time.Time{}, func(LogLine) error {
+			calls++
+			return stop
+		})
+		if !errors.Is(err, stop) || calls != 1 {
+			t.Fatalf("got err=%v after %d callbacks, want %v after 1", err, calls, stop)
+		}
+	})
+}
