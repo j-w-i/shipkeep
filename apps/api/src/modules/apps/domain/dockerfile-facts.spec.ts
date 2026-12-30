@@ -79,6 +79,36 @@ describe('dockerfileFacts', () => {
     });
   });
 
+  it('reports an unknown port when a variable was set to an unresolved value', () => {
+    for (const lines of [
+      ['FROM scratch', 'ENV C=${A}9', 'ENV D=${C:-5}', 'EXPOSE $D'],
+      ['FROM scratch', 'ENV PORT 8080', 'ENV PORT ${X}90', 'EXPOSE $PORT'],
+      ['FROM scratch', 'ARG PORT=8080', 'ARG PORT=${X}90', 'EXPOSE $PORT'],
+      ['FROM scratch AS base', 'ENV C=${A}9', 'FROM base', 'ENV D=${C:-5}', 'EXPOSE $D'],
+      ['ARG C=${A}9', 'FROM scratch', 'ARG C', 'ENV D=${C:-5}', 'EXPOSE $D'],
+    ]) {
+      expect(facts(...lines)).toEqual({
+        ports: [],
+        unknownPort: true,
+        volumes: [],
+      });
+    }
+
+    // A name never set keeps its default.
+    expect(facts('FROM scratch', 'EXPOSE ${PORT:-3000}')).toEqual({
+      ports: [3000],
+      unknownPort: false,
+      volumes: [],
+    });
+
+    // A later assignment that resolves makes the name known again.
+    expect(facts('FROM scratch', 'ENV C=${A}9', 'ENV C=7000', 'EXPOSE $C')).toEqual({
+      ports: [7000],
+      unknownPort: false,
+      volumes: [],
+    });
+  });
+
   it('says that a port is unknown rather than guess it', () => {
     for (const line of ['EXPOSE $PORT', 'EXPOSE 7000-7005', 'EXPOSE 0', 'EXPOSE 99999', 'EXPOSE x'])
       expect(facts('FROM scratch', line)).toMatchObject({ ports: [], unknownPort: true });
