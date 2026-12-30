@@ -25,6 +25,30 @@ describe('dockerfileFacts', () => {
     });
   });
 
+  it('keeps stage variables, unknown ports and volumes isolated across sibling stages', () => {
+    const sharedStages = [
+      'FROM scratch AS base',
+      'ENV PORT=8080',
+      'VOLUME /shared',
+      'FROM base AS tools',
+      'ENV PORT=9090',
+      'EXPOSE 9090 $UNRESOLVED',
+      'VOLUME /tools',
+    ];
+
+    expect(facts(...sharedStages, 'FROM base AS prod', 'EXPOSE $PORT', 'VOLUME /data')).toEqual({
+      ports: [8080],
+      unknownPort: false,
+      volumes: ['/shared', '/data'],
+    });
+
+    expect(facts(...sharedStages, 'FROM tools AS prod', 'EXPOSE $PORT', 'VOLUME /data')).toEqual({
+      ports: [9090],
+      unknownPort: true,
+      volumes: ['/shared', '/tools', '/data'],
+    });
+  });
+
   it('joins continued lines, comments between them left out', () => {
     expect(facts('FROM scratch', 'EXPOSE 80 \\', '  # the API', '', '  8080').ports).toEqual([
       80, 8080,
